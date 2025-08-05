@@ -1,0 +1,132 @@
+#%RAML 1.0
+title: Notes Management API
+version: v1
+baseUri: http://localhost:8081/api
+mediaType: application/json
+
+types:
+  Note:
+    type: object
+    properties:
+      id: string
+      title: string
+      content: string
+      createdAt: datetime
+      updatedAt: datetime
+    example:
+      {
+        "id": "1",
+        "title": "Meeting Notes",
+        "content": "Discussed project updates and deadlines.",
+        "createdAt": "2025-07-25T10:00:00Z",
+        "updatedAt": "2025-07-25T10:00:00Z"
+      }
+
+  NoteRequest:
+    type: object
+    properties:
+      title:
+        type: string
+        required: true
+      content:
+        type: string
+        required: true
+    example:
+      {
+        "title": "ABC",
+        "content": "Note Description..."
+      }
+
+traits:
+  secured:
+    headers:
+      client_id:
+        description: Client ID for authentication
+        type: string
+        required: true
+      client_secret:
+        description: Client Secret for authentication
+        type: string
+        required: true
+
+/notes:
+  is: [ secured ]
+  get:
+    description: List all notes stored in the database.
+    responses:
+      200:
+        body:
+          application/json:
+            type: Note[]
+  post:
+    description: Insert a new note into the database.
+    body:
+      application/json:
+        type: NoteRequest
+    responses:
+      201:
+        body:
+          application/json:
+            example:
+              {
+                "message": "Note created successfully"
+              }
+
+/notes/{noteId}:
+  is: [ secured ]
+  uriParameters:
+    noteId:
+      description: ID of the note
+      type: string
+      required: true
+  get:
+    description: Retrieve a single note where id matches noteId.
+    responses:
+      200:
+        body:
+          application/json:
+            type: Note
+      404:
+        body:
+          application/json:
+            example:
+              {
+                "error": "Note not found"
+              }
+  put:
+    description: Update an existing note or create it if it doesn't exist.
+    body:
+      application/json:
+        type: NoteRequest
+    responses:
+      200:
+        body:
+          application/json:
+            example:
+              {
+                "message": "Note updated successfully"
+              }
+      201:
+        body:
+          application/json:
+            example:
+              {
+                "message": "Note created successfully"
+              }
+  delete:
+    description: Delete the note with the given noteId.
+    responses:
+      200:
+        body:
+          application/json:
+            example:
+              {
+                "message": "Note deleted successfully"
+              }
+      404:
+        body:
+          application/json:
+            example:
+              {
+                "error": "Note not found"
+              }
