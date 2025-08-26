@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd ">
+<mule xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd 
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
     <http:listener-config name="notes-api-httpListenerConfig">
         <http:listener-connection host="0.0.0.0" port="8081" />
     </http:listener-config>
     <apikit:config name="notes-api-config" api="notes-api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
-    <flow name="notes-api-main">
+    <db:config name="Database_Config" doc:name="Database Config" doc:id="7a3e0693-6235-4b8e-8b88-edb01590deb5" >
+		<db:my-sql-connection host="localhost" port="3306" user="root" password="Jord@345" database="jordan" />
+	</db:config>
+	<flow name="notes-api-main">
         <http:listener config-ref="notes-api-httpListenerConfig" path="/api/*">
             <http:response statusCode="#[vars.httpStatus default 200]">
                 <http:headers>#[vars.outboundHeaders default {}]</http:headers>
@@ -129,21 +133,25 @@ output application/json
                 <ee:set-variable variableName="noteId">attributes.uriParams.'noteId'</ee:set-variable>
             </ee:variables>
         </ee:transform>
-        <ee:transform doc:name="Transform Message">
-            <ee:message>
-                <ee:set-payload><![CDATA[%dw 2.0
-output application/json
----
-{
-  message: "Note updated successfully"
-} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
-            </ee:message>
-        </ee:transform>
+		<db:select doc:name="Select" doc:id="5ded6101-c70d-4792-afb2-935f806603a6" config-ref="Database_Config">
+			<db:sql ><![CDATA[INSERT INTO notes (title, content) VALUES (:title, :content)
+]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+  "title": payload.title,
+  "content": payload.content
+}]]]></db:input-parameters>
+		</db:select>
     </flow>
     <flow name="delete:\notes\(noteId):notes-api-config">
         <ee:transform doc:name="Transform Message">
             <ee:variables>
-                <ee:set-variable variableName="noteId">attributes.uriParams.'noteId'</ee:set-variable>
+                <ee:set-variable variableName="noteId"><![CDATA[%dw 2.0
+output application/java
+---
+{
+  noteId: attributes.uriParams.'noteId'
+}
+]]></ee:set-variable>
             </ee:variables>
         </ee:transform>
         <ee:transform doc:name="Transform Message">
@@ -158,7 +166,18 @@ output application/json
         </ee:transform>
     </flow>
     <flow name="get:\notes:notes-api-config">
-        <logger level="INFO" message="get:\notes:notes-api-config" />
+		<db:select doc:name="Select" doc:id="de68b1b0-d10c-4b30-8082-7ebb2ea26e91" >
+			<db:sql ><![CDATA[SELECT * FROM notes WHERE updatedAt IS NOT NULL;
+]]></db:sql>
+		</db:select>
+		<ee:transform doc:name="Transform Message" doc:id="e5d1364b-6251-42f2-9929-2cd96efa1d07" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
     </flow>
     <flow name="get:\notes\(noteId):notes-api-config">
         <ee:transform doc:name="Transform Message">
@@ -166,18 +185,18 @@ output application/json
                 <ee:set-variable variableName="noteId">attributes.uriParams.'noteId'</ee:set-variable>
             </ee:variables>
         </ee:transform>
-        <ee:transform doc:name="Transform Message">
+        <db:select doc:name="Select" doc:id="3d515c22-cd2a-4fac-b4d0-b3ac2735844b" >
+			<db:sql ><![CDATA[SELECT * FROM notes WHERE id = :id;]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+  "id": payload.id
+}]]]></db:input-parameters>
+		</db:select>
+		<ee:transform doc:name="Transform Message">
             <ee:message>
                 <ee:set-payload><![CDATA[%dw 2.0
 output application/json
 ---
-{
-  id: "1",
-  title: "Meeting Notes",
-  content: "Discussed project updates and deadlines.",
-  createdAt: "2025-07-25T10:00:00Z",
-  updatedAt: "2025-07-25T10:00:00Z"
-} as Object {encoding: "UTF-8", mediaType: "application/json"}]]></ee:set-payload>
+payload[0]]]></ee:set-payload>
             </ee:message>
         </ee:transform>
     </flow>
